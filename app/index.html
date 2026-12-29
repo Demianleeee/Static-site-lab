@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fractal Tiger — 프랙탈 호랑이</title>
+  <style>
+    :root {
+      --bg-0: #040509;
+      --bg-1: #0b0d16;
+      --panel: rgba(12, 13, 20, 0.68);
+      --border: rgba(248, 190, 90, 0.22);
+      --text: #f5ebd9;
+      --muted: rgba(245, 235, 217, 0.62);
+      --accent: #f4a442;
+      --accent-strong: #ffd27a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #121118 0%, #07070c 58%, #020306 100%);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Segoe UI", system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Minimal floating HUD */
+    .hud-top {
+      position: fixed;
+      top: 22px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .title {
+      font-size: 13px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--accent-strong);
+      font-weight: 600;
+      text-shadow: 0 0 18px rgba(244, 164, 66, 0.45);
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phase-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.45; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.25); }
+    }
+
+    .progress-wrap {
+      width: 220px;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #b85616, var(--accent), var(--accent-strong));
+      box-shadow: 0 0 12px var(--accent);
+      transition: width 120ms linear;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 180, 0.08);
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+      transition: opacity 0.35s ease;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn:hover {
+      background: rgba(244, 164, 66, 0.16);
+      border-color: var(--border);
+      color: var(--accent-strong);
+    }
+
+    .btn.primary {
+      background: rgba(244, 164, 66, 0.18);
+      border-color: rgba(244, 164, 66, 0.45);
+      color: var(--accent-strong);
+    }
+
+    .btn.primary:hover {
+      background: rgba(244, 164, 66, 0.28);
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 76px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent-strong);
+      box-shadow: 0 0 10px var(--accent);
+      cursor: pointer;
+    }
+
+    .theme-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .theme-dot:hover {
+      transform: scale(1.16);
+    }
+
+    .theme-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.18);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+    }
+
+    .hud-percent {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-strong);
+      font-weight: 600;
+      min-width: 34px;
+    }
+
+    @media (max-width: 680px) {
+      .hud-top { top: 14px; left: 16px; }
+      .progress-wrap { width: 170px; }
+      .hud-bottom { bottom: 14px; padding: 7px 10px; gap: 7px; }
+      .divider { display: none; }
+      .btn { padding: 5px 10px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <header class="hud-top">
+    <div class="title" id="titleText">FRACTAL TIGER</div>
+    <div class="subtitle">
+      <span class="phase-dot" id="phaseDot"></span>
+      <span id="phaseLabel">1단계 · 프랙탈 기하학 설계</span>
+      <span class="hud-percent" id="pctLabel">0%</span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </header>
+
+  <nav class="hud-bottom" aria-label="애니메이션 제어">
+    <button class="btn primary" id="playPauseBtn" title="재생 / 일시정지 (Space)">일시정지</button>
+    <button class="btn" id="replayBtn" title="처음부터 다시 그리기 (R)">처음부터</button>
+    <button class="btn" id="finishBtn" title="즉시 완성 보기">즉시완성</button>
+    <div class="divider"></div>
+    <div class="control-group">
+      <span>속도</span>
+      <input type="range" id="speedSlider" min="0.35" max="3.0" step="0.05" value="1.0" />
+      <span id="speedLabel" style="min-width:30px;color:var(--text);">1.0×</span>
+    </div>
+    <div class="divider"></div>
+    <div class="control-group" title="색상 테마">
+      <button class="theme-dot active" data-theme="amber" aria-label="황금 호박 테마"
+        style="background: radial-gradient(circle at 35% 35%, #ffe099, #d96b1f 70%, #241008);"></button>
+      <button class="theme-dot" data-theme="white" aria-label="백호 테마"
+        style="background: radial-gradient(circle at 35% 35%, #ffffff, #9fc2e6 68%, #101d2e);"></button>
+      <button class="theme-dot" data-theme="jade" aria-label="청록 신수 테마"
+        style="background: radial-gradient(circle at 35% 35%, #b8fff0, #1db89f 68%, #071e22);"></button>
+    </div>
+    <div class="divider"></div>
+    <button class="btn" id="saveBtn" title="PNG 이미지 저장">저장</button>
+  </nav>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Deterministic PRNG & Math Utilities
+      // ============================================================
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const clamp = (v, lo = 0, hi = 1) => v < lo ? lo : (v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const hash2 = (x, y) => {
+        const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+        return s - Math.floor(s);
+      };
+      function valueNoise(x, y) {
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const fx = x - ix;
+        const fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uy = fy * fy * (3 - 2 * fy);
+        return lerp(
+          lerp(hash2(ix, iy), hash2(ix + 1, iy), ux),
+          lerp(hash2(ix, iy + 1), hash2(ix + 1, iy + 1), ux),
+          uy
+        );
+      }
+      function fbm(x, y, octaves = 3) {
+        let v = 0, amp = 0.5, freq = 1;
+        for (let i = 0; i < octaves; i++) {
+          v += amp * valueNoise(x * freq, y * freq);
+          freq *= 2.07;
+          amp *= 0.5;
+        }
+        return v;
+      }
+
+      // ============================================================
+      // 2. Color Themes (Amber Gold, White Tiger, Jade Spirit)
+      // ============================================================
+      const THEMES = {
+        amber: {
+          name: 'FRACTAL TIGER',
+          accent: '#f4a442',
+          accentStrong: '#ffd27a',
+          bgCenter: '#18110e',
+          bgMid: '#09070a',
+          bgEdge: '#020205',
+          sacred: [248, 190, 90],
+          furDeep: [135, 52, 16],
+          furMid: [228, 122, 34],
+          furBright: [252, 186, 86],
+          cream: [255, 240, 206],
+          stripeCore: [10, 6, 6],
+          stripeEdge: [214, 114, 34],
+          eyeOuter: [204, 108, 12],
+          eyeMid: [255, 196, 48],
+          eyeInner: [236, 255, 178],
+          noseBase: [96, 40, 34],
+          noseLight: [198, 106, 86],
+          aura: [255, 178, 72],
+          whisker: [255, 244, 218]
+        },
+        white: {
+          name: 'WHITE FRACTAL TIGER',
+          accent: '#8ec8ff',
+          accentStrong: '#dff0ff',
+          bgCenter: '#101826',
+          bgMid: '#070a12',
+          bgEdge: '#020307',
+          sacred: [148, 204, 255],
+          furDeep: [96, 118, 148],
+          furMid: [190, 212, 236],
+          furBright: [236, 245, 255],
+          cream: [255, 255, 255],
+          stripeCore: [12, 16, 24],
+          stripeEdge: [124, 166, 216],
+          eyeOuter: [20, 104, 188],
+          eyeMid: [76, 196, 255],
+          eyeInner: [215, 250, 255],
+          noseBase: [96, 68, 80],
+          noseLight: [198, 152, 168],
+          aura: [130, 198, 255],
+          whisker: [248, 252, 255]
+        },
+        jade: {
+          name: 'JADE FRACTAL TIGER',
+          accent: '#2ce0bf',
+          accentStrong: '#b8fff0',
+          bgCenter: '#081b1c',
+          bgMid: '#040b0e',
+          bgEdge: '#010406',
+          sacred: [56, 224, 194],
+          furDeep: [16, 84, 88],
+          furMid: [34, 168, 152],
+          furBright: [118, 236, 208],
+          cream: [224, 255, 246],
+          stripeCore: [4, 12, 14],
+          stripeEdge: [42, 206, 178],
+          eyeOuter: [196, 122, 18],
+          eyeMid: [255, 214, 72],
+          eyeInner: [220, 255, 208],
+          noseBase: [26, 72, 74],
+          noseLight: [88, 178, 172],
+          aura: [66, 242, 212],
+          whisker: [222, 255, 246]
+        }
+      };
+
+      let currentThemeKey = 'amber';
+      let theme = THEMES.amber;
+
+      const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+      const mixRgb = (a, b, t) => [
+        lerp(a[0], b[0], t),
+        lerp(a[1], b[1], t),
+        lerp(a[2], b[2], t)
+      ];
+
+      // ============================================================
+      // 3. Tiger Anatomy & Analytical Vector / Stripe Fields
+      //    Normalized face space: x in [-1, 1], y in [-1, 1]
+      // ============================================================
+
+      const EYE_L = { x: -0.242, y: -0.105, rx: 0.112, ry: 0.049, tilt: 0.19 };
+      const EYE_R = { x: 0.242, y: -0.105, rx: 0.112, ry: 0.049, tilt: -0.19 };
+
+      // Helper: distance from point p to quadratic bezier sampled accurately
+      function quadPoint(p0, p1, p2, t) {
+        const u = 1 - t;
+        return {
+          x: u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+          y: u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]
+        };
+      }
+
+      // Pre-sample a list of iconic symmetrical tiger stripes
+      // Each stripe: { pts: [p0, p1, p2], width, taperPow, mirror, strength }
+      const STRIPE_DEFS = [
+        // --- Forehead "王" (Wang / King) Emblem ---
+        { pts: [[-0.20, -0.52], [0.00, -0.56], [0.20, -0.52]], w: 0.036, mirror: false, s: 0.94, kind: 'wang' },
+        { pts: [[-0.145, -0.405], [0.00, -0.43], [0.145, -0.405]], w: 0.032, mirror: false, s: 0.94, kind: 'wang' },
+        { pts: [[-0.175, -0.295], [0.00, -0.32], [0.175, -0.295]], w: 0.028, mirror: false, s: 0.90, kind: 'wang' },
+        { pts: [[0.00, -0.58], [0.00, -0.43], [0.00, -0.27]], w: 0.024, mirror: false, s: 0.80, kind: 'wang' },
+
+        // --- Crown & Upper Forehead Radiating Stripes ---
+        { pts: [[0.11, -0.63], [0.19, -0.55], [0.26, -0.43]], w: 0.034, mirror: true, s: 0.95 },
+        { pts: [[0.23, -0.61], [0.31, -0.50], [0.37, -0.34]], w: 0.042, mirror: true, s: 0.98 },
+        { pts: [[0.34, -0.50], [0.42, -0.41], [0.48, -0.27]], w: 0.038, mirror: true, s: 0.92 },
+
+        // --- Fierce Brow / Eye-Frame Stripes ---
+        { pts: [[0.10, -0.26], [0.17, -0.24], [0.26, -0.275]], w: 0.030, mirror: true, s: 0.96 },
+        { pts: [[0.18, -0.36], [0.29, -0.31], [0.39, -0.21]], w: 0.036, mirror: true, s: 0.98 },
+        { pts: [[0.34, -0.23], [0.46, -0.19], [0.56, -0.12]], w: 0.044, mirror: true, s: 1.0 },
+
+        // --- Inner Nose Bridge & Teardrop Stripes (softly blended from inner eye corners) ---
+        { pts: [[0.142, -0.075], [0.128, 0.035], [0.112, 0.155]], w: 0.020, mirror: true, s: 0.52, kind: 'bridge' },
+        { pts: [[0.148, -0.155], [0.124, -0.095], [0.130, -0.02]], w: 0.018, mirror: true, s: 0.52, kind: 'bridge' },
+
+        // --- Iconic Sweeping Cheek Stripes (Claw-like curves) ---
+        { pts: [[0.36, -0.11], [0.50, -0.07], [0.64, -0.01]], w: 0.046, mirror: true, s: 1.0 },
+        { pts: [[0.33, 0.00], [0.51, 0.03], [0.71, 0.10]], w: 0.052, mirror: true, s: 1.0 },
+        { pts: [[0.29, 0.09], [0.49, 0.14], [0.74, 0.23]], w: 0.054, mirror: true, s: 1.0 },
+        { pts: [[0.24, 0.18], [0.44, 0.24], [0.68, 0.34]], w: 0.050, mirror: true, s: 0.98 },
+        { pts: [[0.29, 0.28], [0.46, 0.36], [0.61, 0.45]], w: 0.044, mirror: true, s: 0.94 },
+
+        // --- Lower Jaw / Cheek Ruff Framing Stripes ---
+        { pts: [[0.31, 0.41], [0.44, 0.47], [0.52, 0.56]], w: 0.038, mirror: true, s: 0.92 },
+        { pts: [[0.22, 0.51], [0.35, 0.58], [0.44, 0.67]], w: 0.040, mirror: true, s: 0.90 },
+
+        // --- Neck / Chest Cascading Stripes ---
+        { pts: [[0.14, 0.63], [0.27, 0.69], [0.38, 0.78]], w: 0.042, mirror: true, s: 0.85 },
+        { pts: [[0.06, 0.74], [0.19, 0.80], [0.30, 0.90]], w: 0.040, mirror: true, s: 0.78 },
+
+        // --- Ear Outer Backs (Strong Dark Accents) ---
+        { pts: [[0.42, -0.66], [0.55, -0.66], [0.60, -0.49]], w: 0.090, mirror: true, s: 1.05, kind: 'ear' },
+        { pts: [[0.56, -0.48], [0.59, -0.39], [0.54, -0.31]], w: 0.055, mirror: true, s: 0.96, kind: 'ear' }
+      ];
+
+      // Expand mirrored stripes into sampled polyline segments for fast queries
+      const STRIPES = [];
+      for (const def of STRIPE_DEFS) {
+        const sides = def.mirror ? [1, -1] : [1];
+        for (const side of sides) {
+          const p0 = [def.pts[0][0] * side, def.pts[0][1]];
+          const p1 = [def.pts[1][0] * side, def.pts[1][1]];
+          const p2 = [def.pts[2][0] * side, def.pts[2][1]];
+          const samples = [];
+          const steps = 18;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const pt = quadPoint(p0, p1, p2, t);
+            // Organic slight asymmetry
+            const warp = (fbm(pt.x * 3.2 + 7.1, pt.y * 3.2 + 2.3, 2) - 0.5) * 0.022;
+            samples.push({ x: pt.x + warp * 0.6, y: pt.y + warp, t });
+          }
+          STRIPES.push({ p0, p1, p2, samples, w: def.w, s: def.s, kind: def.kind || 'body', side });
+        }
+      }
+
+      // Check if point (x, y) is inside the tiger silhouette; returns density [0..1]
+      function getSilhouetteDensity(x, y) {
+        const ax = Math.abs(x);
+
+        // Ears (broad rounded triangular feline ears)
+        const ex = (ax - 0.435) / 0.18;
+        const ey = (y + 0.525) / 0.21;
+        const earDist = Math.hypot(ex, ey);
+        const earMask = 1 - smoothstep(0.76, 1.06, earDist + (fbm(x * 8, y * 8, 2) - 0.5) * 0.14);
+
+        // Main broad skull & flaring cheek ruffs
+        let maxW = 0.43;
+        if (y < -0.25) {
+          // Crown dome
+          const t = clamp((y + 0.68) / 0.43, 0, 1);
+          maxW = lerp(0.18, 0.50, Math.pow(t, 0.58));
+        } else if (y < 0.18) {
+          // Flaring cheek ruffs
+          const t = clamp((y + 0.25) / 0.43, 0, 1);
+          maxW = lerp(0.50, 0.80, Math.sin(t * Math.PI * 0.5));
+        } else if (y < 0.52) {
+          // Lower ruff tapering into strong jaw
+          const t = clamp((y - 0.18) / 0.34, 0, 1);
+          maxW = lerp(0.80, 0.48, Math.pow(t, 1.15));
+        } else {
+          // Neck / chest dissolving gracefully into dark void
+          const t = clamp((y - 0.52) / 0.46, 0, 1);
+          maxW = lerp(0.48, 0.34, t * 0.5);
+        }
+
+        // Organic tufted fur boundary
+        const ruffEdgeNoise = (fbm(x * 7.5 + 3.1, y * 7.5 - 1.4, 3) - 0.5) * 0.095;
+        const bodyMask = 1 - smoothstep(maxW - 0.06, maxW + 0.055 + ruffEdgeNoise, ax);
+
+        // Top crown fade
+        const topMask = smoothstep(-0.74 + (fbm(x * 9, y * 9, 2) - 0.5) * 0.05, -0.58, y);
+
+        // Bottom chest fade
+        const botMask = 1 - smoothstep(0.62, 0.96, y);
+
+        return clamp(Math.max(bodyMask * topMask * botMask, earMask * (y < -0.32 ? 1 : 0)), 0, 1);
+      }
+
+      // Check inner ear region
+      function getInnerEarAmount(x, y) {
+        const ax = Math.abs(x);
+        const dx = (ax - 0.42) / 0.105;
+        const dy = (y + 0.50) / 0.13;
+        return 1 - smoothstep(0.48, 0.98, Math.hypot(dx, dy));
+      }
+
+      // Check eye region mask (so fur avoids overwriting the crisp eye interiors)
+      function getEyeDist(x, y) {
+        let best = 99;
+        for (const e of [EYE_L, EYE_R]) {
+          const dx = x - e.x;
+          const dy = y - e.y;
+          const c = Math.cos(e.tilt);
+          const s = Math.sin(e.tilt);
+          const lx = (dx * c + dy * s) / e.rx;
+          const ly = (-dx * s + dy * c) / e.ry;
+          best = Math.min(best, Math.hypot(lx, ly));
+        }
+        return best;
+      }
+
+      // Check nose pad distance
+      function getNoseMask(x, y) {
+        const ax = Math.abs(x);
+        if (y < 0.155 || y > 0.33) return 0;
+        const ny = (y - 0.175) / 0.14;
+        const halfW = lerp(0.125, 0.02, Math.pow(clamp(ny, 0, 1), 1.35));
+        const edge = Math.max(ax - halfW, Math.max(0.172 - y, y - 0.312));
+        return 1 - smoothstep(-0.015, 0.028, edge);
+      }
+
+      // Check pale cream facial patches (muzzle, chin, brow spots, eye-rings, cheek ruffs, inner ears)
+      function getCreamAmount(x, y) {
+        const ax = Math.abs(x);
+        let c = 0;
+
+        // Bright muzzle whisker pads
+        const mzL = Math.hypot((ax - 0.125) / 0.145, (y - 0.355) / 0.105);
+        c = Math.max(c, (1 - smoothstep(0.50, 1.05, mzL)) * 0.98);
+
+        // Cream chin / beard
+        const ch = Math.hypot(x / 0.165, (y - 0.495) / 0.095);
+        c = Math.max(c, (1 - smoothstep(0.45, 1.05, ch)) * 0.96);
+
+        // Iconic white upper-eyelid / brow flashes
+        const br = Math.hypot((ax - 0.215) / 0.105, (y + 0.195) / 0.048);
+        c = Math.max(c, (1 - smoothstep(0.35, 1.05, br)) * 0.95);
+
+        // Lower eye pale ring
+        const le = Math.hypot((ax - 0.255) / 0.115, (y + 0.032) / 0.042);
+        c = Math.max(c, (1 - smoothstep(0.35, 1.0, le)) * 0.85);
+
+        // White outer cheek ruffs
+        const rk = Math.hypot((ax - 0.59) / 0.21, (y - 0.22) / 0.23);
+        c = Math.max(c, (1 - smoothstep(0.38, 1.02, rk)) * 0.78);
+
+        // Inner ear pale tufts
+        c = Math.max(c, getInnerEarAmount(x, y) * 0.92);
+
+        // Faint throat/chest cream center
+        const th = Math.hypot(x / 0.24, (y - 0.72) / 0.24);
+        c = Math.max(c, (1 - smoothstep(0.28, 1.0, th)) * 0.48);
+
+        // Soft cheek bridge highlight
+        const nb = Math.hypot((ax - 0.155) / 0.06, (y - 0.13) / 0.14);
+        c = Math.max(c, (1 - smoothstep(0.3, 1.0, nb)) * 0.52);
+
+        return clamp(c, 0, 1);
+      }
+
+      // Compute stripe darkness [0..1] at (x, y)
+      function getStripeStrength(x, y) {
+        // Keep bright muzzle, nose & eye interior mostly clear of stripes
+        const noseClear = getNoseMask(x, y);
+        const eyeDist = getEyeDist(x, y);
+        const eyeClear = 1 - smoothstep(0.95, 1.48, eyeDist);
+        const ax = Math.abs(x);
+        const muzzleClear = 1 - smoothstep(0.55, 1.0, Math.hypot((ax - 0.115) / 0.145, (y - 0.36) / 0.095));
+        const chinClear = 1 - smoothstep(0.52, 0.98, Math.hypot(x / 0.14, (y - 0.495) / 0.08));
+
+        let best = 0;
+        const n = (fbm(x * 16 + 4.1, y * 16 - 2.7, 2) - 0.5) * 0.016;
+
+        for (let sIdx = 0; sIdx < STRIPES.length; sIdx++) {
+          const st = STRIPES[sIdx];
+          // Quick bounding box rejection
+          const sx0 = st.p0[0], sx2 = st.p2[0];
+          const minX = Math.min(sx0, st.p1[0], sx2) - st.w - 0.06;
+          const maxX = Math.max(sx0, st.p1[0], sx2) + st.w + 0.06;
+          if (x < minX || x > maxX) continue;
+          const minY = Math.min(st.p0[1], st.p1[1], st.p2[1]) - st.w - 0.06;
+          const maxY = Math.max(st.p0[1], st.p1[1], st.p2[1]) + st.w + 0.06;
+          if (y < minY || y > maxY) continue;
+
+          const samples = st.samples;
+          let minD = 99;
+          let bestT = 0.5;
+          for (let i = 0; i < samples.length; i++) {
+            const p = samples[i];
+            const d = Math.hypot(x - p.x, y - p.y);
+            if (d < minD) {
+              minD = d;
+              bestT = p.t;
+            }
+          }
+          // Taper width cleanly at both ends
+          const taper = st.kind === 'ear'
+            ? (0.55 + 0.45 * Math.sin(bestT * Math.PI))
+            : Math.pow(Math.sin(bestT * Math.PI), 0.55);
+          const halfW = st.w * 0.5 * taper + n;
+          if (halfW > 0.002) {
+            const val = (1 - smoothstep(halfW * 0.42, halfW * 1.18, minD)) * st.s;
+            if (val > best) best = val;
+          }
+        }
+
+        // Dark mouth crease & chin rim shadow
+        const chinLine = 1 - smoothstep(0.015, 0.048, Math.abs(Math.hypot(x / 0.185, (y - 0.46) / 0.115) - 1.0));
+        if (y > 0.47 && ax < 0.22) best = Math.max(best, chinLine * 0.65);
+
+        // Thick fierce kohl eyeliner halo around eyes
+        if (eyeDist >= 0.90 && eyeDist < 1.38) {
+          const liner = (1 - smoothstep(0.95, 1.32, eyeDist)) * smoothstep(0.88, 1.02, eyeDist);
+          best = Math.max(best, liner * 0.92);
+        }
+
+        best *= (1 - noseClear * 0.95);
+        best *= (1 - eyeClear * 0.98);
+        best *= (1 - muzzleClear * 0.88);
+        best *= (1 - chinClear * 0.85);
+        return clamp(best, 0, 1);
+      }
+
+      // Analytical tiger fur direction angle (radians)
+      function getFurAngle(x, y) {
+        const ax = Math.abs(x);
+        const sign = x >= 0 ? 1 : -1;
+
+        // Inner ears: upward-inward tufts
+        if (y < -0.37 && ax > 0.30 && getInnerEarAmount(x, y) > 0.25) {
+          return Math.atan2(-0.85, -sign * 0.55);
+        }
+        // Nose bridge: gently downward & slightly outward
+        if (ax < 0.14 && y > -0.10 && y < 0.22) {
+          return Math.atan2(0.88, sign * (0.14 + ax * 2.1));
+        }
+        // Muzzle cushions: radiating sideways-downward
+        if (ax < 0.28 && y >= 0.22 && y < 0.48) {
+          return Math.atan2(0.45 + (y - 0.22) * 0.9, sign * (0.75 + ax * 1.4));
+        }
+        // Chin / chest: cascading down and gently out
+        if (y >= 0.46) {
+          return Math.atan2(0.92, sign * (0.28 + ax * 0.95));
+        }
+        // Forehead & crown: radiating upward and outward like a flame crown
+        if (y < -0.16) {
+          const upWeight = smoothstep(-0.14, -0.58, y);
+          return Math.atan2(lerp(-0.28, -0.92, upWeight), sign * (0.48 + ax * 1.15));
+        }
+        // Wide flaring cheeks & ruffs
+        const downBias = lerp(-0.08, 0.42, smoothstep(-0.16, 0.36, y));
+        return Math.atan2(downBias, sign * 0.98);
+      }
+
+      // ============================================================
+      // 4. Fractal Path & Geometry Generators
+      // ============================================================
+
+      // Recursive Midpoint-Displacement (Fractal Brownian) subdivision
+      function subdivideFractalPath(points, depth, roughness, rand, closed = false) {
+        let pts = points.map(p => ({ x: p[0], y: p[1] }));
+        let amp = roughness;
+        for (let d = 0; d < depth; d++) {
+          const next = [];
+          const count = closed ? pts.length : pts.length - 1;
+          for (let i = 0; i < count; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            next.push(a);
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const offset = (rand() * 2 - 1) * amp * Math.min(len * 0.9, 0.09);
+            next.push({
+              x: (a.x + b.x) * 0.5 + nx * offset,
+              y: (a.y + b.y) * 0.5 + ny * offset
+            });
+          }
+          if (!closed) next.push(pts[pts.length - 1]);
+          pts = next;
+          amp *= 0.54;
+        }
+        return pts;
+      }
+
+      // Build Koch-like recursive subdivision on a straight segment
+      function kochSegment(ax, ay, bx, by, depth, amp, out) {
+        if (depth <= 0) {
+          out.push({ x: bx, y: by });
+          return;
+        }
+        const dx = bx - ax;
+        const dy = by - ay;
+        const p1x = ax + dx / 3;
+        const p1y = ay + dy / 3;
+        const p3x = ax + (2 * dx) / 3;
+        const p3y = ay + (2 * dy) / 3;
+        const p2x = (ax + bx) * 0.5 - dy * amp;
+        const p2y = (ay + by) * 0.5 + dx * amp;
+        kochSegment(ax, ay, p1x, p1y, depth - 1, amp * 0.95, out);
+        kochSegment(p1x, p1y, p2x, p2y, depth - 1, amp * 0.95, out);
+        kochSegment(p2x, p2y, p3x, p3y, depth - 1, amp * 0.95, out);
+        kochSegment(p3x, p3y, bx, by, depth - 1, amp * 0.95, out);
+      }
+
+      // Recursive branching L-system fur tuft generator
+      function buildFractalTuft(x, y, angle, length, width, depth, rand, color, alpha, outSegs) {
+        if (depth <= 0 || length < 0.0055) return;
+        const bend = (rand() - 0.5) * 0.28;
+        const midX = x + Math.cos(angle + bend * 0.4) * (length * 0.52);
+        const midY = y + Math.sin(angle + bend * 0.4) * (length * 0.52);
+        const endX = x + Math.cos(angle + bend) * length;
+        const endY = y + Math.sin(angle + bend) * length;
+
+        outSegs.push({
+          x0: x, y0: y, cx: midX, cy: midY, x1: endX, y1: endY,
+          w: width, color, alpha
+        });
+
+        if (depth > 1) {
+          const branches = rand() < 0.42 ? 2 : 1;
+          for (let b = 0; b < branches; b++) {
+            const spread = (b === 0 ? -1 : 1) * (0.14 + rand() * 0.22);
+            const tStart = 0.32 + rand() * 0.38;
+            const bx = lerp(x, endX, tStart);
+            const by = lerp(y, endY, tStart);
+            buildFractalTuft(
+              bx, by,
+              angle + spread + bend * 0.5,
+              length * (0.56 + rand() * 0.16),
+              width * 0.62,
+              depth - 1,
+              rand,
+              color,
+              alpha * 0.80,
+              outSegs
+            );
+          }
+        }
+      }
+
+      // Recursive golden-spiral/dragon-like aura tendril generator
+      function buildAuraTendril(x, y, angle, length, width, depth, curl, rand, color, outSegs) {
+        if (depth <= 0 || length < 0.01) return;
+        const steps = 4;
+        let px = x, py = y, a = angle;
+        for (let i = 0; i < steps; i++) {
+          const segLen = length / steps;
+          a += curl * (0.8 + rand() * 0.4);
+          const nx = px + Math.cos(a) * segLen;
+          const ny = py + Math.sin(a) * segLen;
+          outSegs.push({
+            x0: px, y0: py,
+            cx: (px + nx) * 0.5 - Math.sin(a) * segLen * 0.16 * curl,
+            cy: (py + ny) * 0.5 + Math.cos(a) * segLen * 0.16 * curl,
+            x1: nx, y1: ny,
+            w: width * (1 - i * 0.18),
+            color,
+            alpha: (0.28 + 0.14 * (depth / 3)) * (1 - i / (steps + 1))
+          });
+          px = nx;
+          py = ny;
+        }
+        if (depth > 1) {
+          buildAuraTendril(px, py, a + 0.34, length * 0.62, width * 0.62, depth - 1, curl * 0.9, rand, color, outSegs);
+          if (rand() < 0.65) {
+            buildAuraTendril(px, py, a - 0.38, length * 0.54, width * 0.55, depth - 1, -curl * 0.9, rand, color, outSegs);
+          }
+        }
+      }
+
+      // ============================================================
+      // 5. Build Deterministic Phased Draw Queues
+      // ============================================================
+      // Each item belongs to one of 5 phases:
+      //   Phase 0 (0.00 - 0.13): Sacred Fractal Geometry Construction
+      //   Phase 1 (0.13 - 0.35): Fractal Contours & Tiger Stripes (Midpoint displacement)
+      //   Phase 2 (0.35 - 0.70): Recursive L-System Fur Fractals
+      //   Phase 3 (0.70 - 0.89): Piercing Fractal Eyes, Sculpted Nose & Whiskers
+      //   Phase 4 (0.89 - 1.00): Outer Dragon-Curl Aura Filaments
+
+      const PHASE_INFO = [
+        { start: 0.00, end: 0.13, label: '1단계 · 프랙탈 기하학 설계' },
+        { start: 0.13, end: 0.35, label: '2단계 · 윤곽 및 줄무늬 프랙탈 분할' },
+        { start: 0.35, end: 0.70, label: '3단계 · 재귀적 털 프랙탈 직조' },
+        { start: 0.70, end: 0.89, label: '4단계 · 눈동자 · 코 · 수염 각성' },
+        { start: 0.89, end: 1.00, label: '5단계 · 황금빛 프랙탈 오라 완성' }
+      ];
+
+      let phaseQueues = [[], [], [], [], []];
+
+      function buildAllQueues() {
+        const rand = mulberry32(20261229);
+        phaseQueues = [[], [], [], [], []];
+
+        // --- PHASE 0: Sacred Fractal Lattice (Koch rings, axes, Sierpinski-ish frame) ---
+        const q0 = phaseQueues[0];
+        const rings = [0.92, 0.76, 0.56, 0.36, 0.20];
+        for (const r of rings) {
+          const pts = [];
+          const n = 72;
+          for (let i = 0; i <= n; i++) {
+            const a = (i / n) * Math.PI * 2 - Math.PI * 0.5;
+            pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+          }
+          q0.push({ type: 'poly', pts, w: r === 0.76 ? 1.15 : 0.7, color: theme.sacred, alpha: r === 0.76 ? 0.19 : 0.10 });
+        }
+
+        // Koch-subdivided hexagonal mandala around skull
+        const hexSides = 6;
+        for (let i = 0; i < hexSides; i++) {
+          const a0 = (i / hexSides) * Math.PI * 2 - Math.PI * 0.5;
+          const a1 = ((i + 1) / hexSides) * Math.PI * 2 - Math.PI * 0.5;
+          const R = 0.85;
+          const out = [{ x: Math.cos(a0) * R, y: Math.sin(a0) * R }];
+          kochSegment(Math.cos(a0) * R, Math.sin(a0) * R, Math.cos(a1) * R, Math.sin(a1) * R, 2, 0.22, out);
+          q0.push({ type: 'poly', pts: out, w: 0.85, color: theme.sacred, alpha: 0.14 });
+        }
+
+        // Symmetry construction lines
+        const axes = [
+          [{ x: 0, y: -0.96 }, { x: 0, y: 0.96 }],
+          [{ x: -0.96, y: -0.105 }, { x: 0.96, y: -0.105 }],
+          [{ x: -0.78, y: -0.72 }, { x: 0.78, y: 0.72 }],
+          [{ x: 0.78, y: -0.72 }, { x: -0.78, y: 0.72 }]
+        ];
+        for (const ax of axes) {
+          q0.push({ type: 'poly', pts: ax, w: 0.65, color: theme.sacred, alpha: 0.11 });
+        }
+
+        // Subtle sacred eye & nose positioning circles
+        for (const e of [EYE_L, EYE_R]) {
+          const pts = [];
+          for (let i = 0; i <= 28; i++) {
+            const a = (i / 28) * Math.PI * 2;
+            pts.push({ x: e.x + Math.cos(a) * e.rx * 1.15, y: e.y + Math.sin(a) * e.rx * 1.15 });
+          }
+          q0.push({ type: 'poly', pts, w: 0.75, color: theme.sacred, alpha: 0.18 });
+        }
+
+        // Subtle golden-ratio spiral hints framing the face
+        for (const side of [-1, 1]) {
+          const spPts = [];
+          for (let i = 0; i <= 54; i++) {
+            const t = i / 54;
+            const ang = t * Math.PI * 2.15 - Math.PI * 0.5;
+            const rad = 0.20 * Math.pow(1.618, t * 3.15);
+            spPts.push({ x: Math.cos(ang) * rad * side, y: Math.sin(ang) * rad });
+          }
+          q0.push({ type: 'poly', pts: spPts, w: 0.72, color: theme.sacred, alpha: 0.095 });
+        }
+
+        // Recursive triangular crown scaffold
+        const addSierpinski = (ax, ay, bx, by, cx, cy, depth) => {
+          if (depth <= 0) return;
+          q0.push({
+            type: 'poly',
+            pts: [{ x: ax, y: ay }, { x: bx, y: by }, { x: cx, y: cy }, { x: ax, y: ay }],
+            w: 0.65,
+            color: theme.sacred,
+            alpha: 0.08 + depth * 0.018
+          });
+          const mx1 = (ax + bx) * 0.5, my1 = (ay + by) * 0.5;
+          const mx2 = (bx + cx) * 0.5, my2 = (by + cy) * 0.5;
+          const mx3 = (cx + ax) * 0.5, my3 = (cy + ay) * 0.5;
+          addSierpinski(ax, ay, mx1, my1, mx3, my3, depth - 1);
+          addSierpinski(mx1, my1, bx, by, mx2, my2, depth - 1);
+          addSierpinski(mx3, my3, mx2, my2, cx, cy, depth - 1);
+        };
+        addSierpinski(0, -0.78, -0.66, 0.42, 0.66, 0.42, 3);
+
+        // --- PHASE 1: Fractal Contours & Iconic Tiger Stripes ---
+        const q1 = phaseQueues[1];
+
+        // Soft glowing fur under-wash blobs (gives rich sculptural volume beneath fractal strokes)
+        const volumePatches = [
+          { x: 0, y: 0.02, r: 0.64, color: theme.furDeep, a: 0.34 },
+          { x: 0, y: -0.24, r: 0.40, color: theme.furMid, a: 0.22 },
+          { x: 0, y: -0.45, r: 0.34, color: theme.furDeep, a: 0.20 },
+          { x: -0.45, y: 0.16, r: 0.36, color: theme.furDeep, a: 0.22 },
+          { x: 0.45, y: 0.16, r: 0.36, color: theme.furDeep, a: 0.22 },
+          { x: -0.14, y: 0.35, r: 0.17, color: theme.cream, a: 0.22 },
+          { x: 0.14, y: 0.35, r: 0.17, color: theme.cream, a: 0.22 },
+          { x: 0, y: 0.49, r: 0.16, color: theme.cream, a: 0.20 },
+          { x: -0.22, y: -0.19, r: 0.11, color: theme.cream, a: 0.15 },
+          { x: 0.22, y: -0.19, r: 0.11, color: theme.cream, a: 0.15 },
+          { x: -0.42, y: -0.50, r: 0.13, color: theme.cream, a: 0.11 },
+          { x: 0.42, y: -0.50, r: 0.13, color: theme.cream, a: 0.11 }
+        ];
+        for (const p of volumePatches) {
+          q1.push({ type: 'glow', x: p.x, y: p.y, r: p.r, color: p.color, alpha: p.a });
+        }
+
+        // Main silhouette fractal contour (whisper-soft sacred ghost line, never competing with fur!)
+        for (const side of [-1, 1]) {
+          const outlinePts = [
+            [0, -0.66], [0.16 * side, -0.66], [0.29 * side, -0.61],
+            // Ear sweep
+            [0.37 * side, -0.71], [0.51 * side, -0.70], [0.60 * side, -0.56],
+            [0.57 * side, -0.37],
+            // Cheek ruff flare
+            [0.64 * side, -0.18], [0.76 * side, 0.04], [0.78 * side, 0.24],
+            [0.67 * side, 0.42], [0.50 * side, 0.56],
+            // Neck fade
+            [0.41 * side, 0.72], [0.35 * side, 0.88]
+          ];
+          const fracOutline = subdivideFractalPath(outlinePts, 3, 0.22, rand);
+          q1.push({
+            type: 'poly', pts: fracOutline, w: 0.95, color: theme.furBright, alpha: 0.18, blend: 'lighter'
+          });
+
+          // Soft inner ear arc guide
+          const innerEarPts = [
+            [0.33 * side, -0.59], [0.43 * side, -0.62], [0.51 * side, -0.51], [0.48 * side, -0.38]
+          ];
+          q1.push({
+            type: 'poly',
+            pts: subdivideFractalPath(innerEarPts, 2, 0.16, rand),
+            w: 0.8,
+            color: theme.cream,
+            alpha: 0.18,
+            blend: 'lighter'
+          });
+
+          // Subtle nose bridge fractal guides
+          const bridgePts = [
+            [0.105 * side, -0.18], [0.118 * side, -0.04], [0.105 * side, 0.11], [0.122 * side, 0.21]
+          ];
+          q1.push({
+            type: 'poly',
+            pts: subdivideFractalPath(bridgePts, 2, 0.14, rand),
+            w: 0.85,
+            color: theme.furBright,
+            alpha: 0.24,
+            blend: 'lighter'
+          });
+        }
+
+        // Draw every iconic tiger stripe as dark velvet core + glowing fractal filament edge
+        for (const st of STRIPES) {
+          const pts = [];
+          const n = 14;
+          for (let i = 0; i <= n; i++) {
+            const p = quadPoint(st.p0, st.p1, st.p2, i / n);
+            pts.push([p.x, p.y]);
+          }
+          const fracCore = subdivideFractalPath(pts, 2, 0.14, rand);
+          // Dark velvet stripe core
+          q1.push({
+            type: 'stripe',
+            pts: fracCore,
+            w: st.w,
+            color: theme.stripeCore,
+            alpha: st.kind === 'ear' ? 0.92 : 0.88
+          });
+          // Delicate glowing copper/amber fractal edge filaments carving the stripe
+          const fracRim = subdivideFractalPath(pts, 3, 0.22, rand);
+          q1.push({
+            type: 'poly',
+            pts: fracRim,
+            w: 0.85,
+            color: theme.stripeEdge,
+            alpha: 0.34,
+            blend: 'lighter'
+          });
+        }
+
+        // --- PHASE 2: Dense L-System Recursive Fur Fractals ---
+        const q2 = phaseQueues[2];
+        const furEntries = [];
+        const totalCandidates = 5200;
+
+        for (let i = 0; i < totalCandidates; i++) {
+          // Concentric + uniform hybrid sampling (lush density around face features!)
+          let x, y;
+          if (i < 1800) {
+            // Focus on eyes, nose bridge, forehead "王" & muzzle
+            x = (rand() * 2 - 1) * 0.48;
+            y = lerp(-0.62, 0.58, rand());
+          } else {
+            x = (rand() * 2 - 1) * 0.86;
+            y = lerp(-0.74, 0.92, rand());
+          }
+
+          const sil = getSilhouetteDensity(x, y);
+          if (sil < 0.06 + rand() * 0.12) continue;
+
+          // Keep eyes crisp and clean
+          const eyeDist = getEyeDist(x, y);
+          if (eyeDist < 1.04) continue;
+          // Keep nose pad crisp
+          if (getNoseMask(x, y) > 0.66) continue;
+
+          const stripe = getStripeStrength(x, y);
+          const cream = getCreamAmount(x, y);
+          const radialDist = Math.hypot(x * 0.95, (y + 0.05) * 0.95);
+
+          // Determine fur angle with slight organic jitter
+          const baseAngle = getFurAngle(x, y);
+          const angle = baseAngle + (rand() - 0.5) * 0.22;
+
+          // Scale fur length naturally: short velvet on nose/muzzle, long lush plumes on cheek ruffs & chest!
+          let len = 0.038 + 0.052 * smoothstep(0.18, 0.72, Math.abs(x));
+          if (Math.abs(x) < 0.16 && y > -0.10 && y < 0.26) len *= 0.60;
+          if (y > 0.46) len *= 1.22;
+          if (getInnerEarAmount(x, y) > 0.3) len *= 0.85;
+          len *= (0.76 + rand() * 0.52);
+
+          let width = 0.70 + rand() * 1.05;
+          let depth = rand() < 0.40 ? 3 : 2;
+          let color, alpha, blend = 'source-over';
+
+          if (stripe > 0.42) {
+            // Deep velvet dark stripe hair with occasional fine metallic edge shimmer
+            if (rand() < 0.15) {
+              color = mixRgb(theme.stripeEdge, theme.furBright, rand() * 0.4);
+              alpha = 0.22 + rand() * 0.20;
+              blend = 'lighter';
+              width *= 0.68;
+            } else {
+              color = mixRgb(theme.stripeCore, theme.furDeep, rand() * 0.14);
+              alpha = 0.66 + stripe * 0.28;
+              depth = 2;
+            }
+          } else {
+            // Orange/amber/cream fur blended smoothly by anatomy
+            const shadeNoise = fbm(x * 5.2 + 1.2, y * 5.2 - 3.4, 2);
+            let base = mixRgb(theme.furDeep, theme.furMid, clamp(shadeNoise * 1.18 + 0.16, 0, 1));
+            base = mixRgb(base, theme.furBright, clamp(0.32 + 0.45 * (1 - stripe) * smoothstep(0.65, 0.1, radialDist), 0, 1));
+            // Subtle sunlit forehead & cheekbone glow
+            const cheekLight = (1 - smoothstep(0.1, 0.45, Math.hypot(Math.abs(x) - 0.30, y - 0.06))) * 0.36;
+            base = mixRgb(base, theme.cream, clamp(cream * 0.94 + cheekLight * 0.42, 0, 1));
+
+            color = base;
+            alpha = (0.34 + rand() * 0.36) * sil;
+            blend = rand() < (0.32 + cream * 0.18) ? 'lighter' : 'source-over';
+            if (blend === 'lighter') alpha *= 0.56;
+          }
+
+          // Order drawing outward from center (eyes/nose bridge → forehead/cheeks → outer ruffs/chest)
+          const orderKey = radialDist + (rand() - 0.5) * 0.22;
+          furEntries.push({ x, y, angle, len, width, depth, color, alpha, blend, orderKey });
+        }
+
+        // Sort radially outward so the tiger radiates alive from its center!
+        furEntries.sort((a, b) => a.orderKey - b.orderKey);
+
+        for (const f of furEntries) {
+          const segs = [];
+          buildFractalTuft(f.x, f.y, f.angle, f.len, f.width, f.depth, rand, f.color, f.alpha, segs);
+          if (segs.length) {
+            q2.push({ type: 'tuft', segs, blend: f.blend, tipX: f.x + Math.cos(f.angle) * f.len, tipY: f.y + Math.sin(f.angle) * f.len });
+          }
+        }
+
+        // Reinforce crisp forehead "王" & key cheek stripe contrasts with fine second-pass dark fractal velvet hairs
+        for (const st of STRIPES) {
+          if (st.kind === 'ear' || st.kind === 'bridge') continue;
+          const count = st.kind === 'wang' ? 22 : 20;
+          const reinforceAlpha = st.kind === 'wang' ? 0.52 : 0.68;
+          for (let i = 0; i < count; i++) {
+            const t = (i + rand() * 0.5) / count;
+            const p = quadPoint(st.p0, st.p1, st.p2, t);
+            const p2 = quadPoint(st.p0, st.p1, st.p2, Math.min(1, t + 0.04));
+            const tang = Math.atan2(p2.y - p.y, p2.x - p.x);
+            const segs = [];
+            buildFractalTuft(
+              p.x + (rand() - 0.5) * st.w * 0.45,
+              p.y + (rand() - 0.5) * st.w * 0.45,
+              tang + (rand() - 0.5) * 0.34,
+              0.030 + rand() * 0.024,
+              0.98,
+              2,
+              rand,
+              theme.stripeCore,
+              reinforceAlpha,
+              segs
+            );
+            q2.push({ type: 'tuft', segs, blend: 'source-over', tipX: p.x, tipY: p.y });
+          }
+        }
+
+        // Add delicate soft inner ear tufts & subtle golden brow accents
+        for (let side of [-1, 1]) {
+          for (let i = 0; i < 42; i++) {
+            const t = i / 41;
+            const ex = side * lerp(0.35, 0.49, t);
+            const ey = lerp(-0.56, -0.40, t);
+            const ang = Math.atan2(-0.58 - (t * 0.18), -side * 0.78) + (rand() - 0.5) * 0.28;
+            const segs = [];
+            buildFractalTuft(ex, ey, ang, 0.038 + rand() * 0.026, 0.58, 2, rand, theme.cream, 0.22, segs);
+            q2.push({ type: 'tuft', segs, blend: 'lighter', tipX: ex, tipY: ey });
+          }
+        }
+
+        // --- PHASE 3: Eyes (Recursive Fractal Iris), Sculpted Nose, Muzzle & Whiskers ---
+        const q3 = phaseQueues[3];
+
+        // Nose bridge fine shading + wide sculptural nose pad
+        q3.push({ type: 'nose', colorBase: theme.noseBase, colorLight: theme.noseLight, colorDark: theme.stripeCore });
+
+        // Crisp dark philtrum & fierce tiger mouth line
+        for (const side of [-1, 1]) {
+          const mouthPts = subdivideFractalPath([
+            [0, 0.312], [0, 0.365], [0.055 * side, 0.405], [0.135 * side, 0.428], [0.205 * side, 0.415]
+          ], 2, 0.06, rand);
+          q3.push({ type: 'poly', pts: mouthPts, w: 2.8, color: theme.stripeCore, alpha: 0.92 });
+          q3.push({
+            type: 'poly',
+            pts: subdivideFractalPath([[0.01 * side, 0.368], [0.075 * side, 0.418], [0.145 * side, 0.438]], 1, 0.04, rand),
+            w: 1.0,
+            color: theme.cream,
+            alpha: 0.42,
+            blend: 'lighter'
+          });
+        }
+
+        // Eyes — layered awakening with blazing fractal iris spokes!
+        for (const e of [EYE_L, EYE_R]) {
+          q3.push({ type: 'eyeBase', eye: e });
+
+          // Recursive radial fractal dendrites inside the iris
+          const spokeCount = 46;
+          for (let i = 0; i < spokeCount; i++) {
+            const a = (i / spokeCount) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+            const r0 = 0.022;
+            const r1 = 0.058;
+            const sx = e.x + Math.cos(a) * r0;
+            const sy = e.y + Math.sin(a) * r0;
+            const irisCol = i % 3 === 0 ? theme.eyeInner : (i % 2 === 0 ? theme.eyeMid : theme.eyeOuter);
+            const segs = [];
+            buildFractalTuft(sx, sy, a, r1 - r0, 1.05, 2, rand, irisCol, 0.72, segs);
+            q3.push({ type: 'eyeSpoke', eye: e, segs });
+          }
+
+          q3.push({ type: 'eyeFinish', eye: e });
+        }
+
+        // Whisker follicle dots on muzzle pads
+        const follicleRows = [
+          { y: 0.325, xs: [0.082, 0.125, 0.168, 0.212] },
+          { y: 0.352, xs: [0.075, 0.120, 0.166, 0.210, 0.248] },
+          { y: 0.378, xs: [0.095, 0.142, 0.188, 0.232] }
+        ];
+        for (const side of [-1, 1]) {
+          for (const row of follicleRows) {
+            for (const rx of row.xs) {
+              q3.push({
+                type: 'dot',
+                x: rx * side + (rand() - 0.5) * 0.006,
+                y: row.y + (rand() - 0.5) * 0.006,
+                r: 0.0065 + rand() * 0.0025,
+                color: theme.stripeCore,
+                alpha: 0.85
+              });
+            }
+          }
+        }
+
+        // Long graceful curved tiger whiskers sweeping dramatically across the dark background
+        for (const side of [-1, 1]) {
+          const whiskers = [
+            { x0: 0.13, y0: 0.325, cx: 0.44, cy: 0.275, x1: 0.78, y1: 0.29, w: 1.35 },
+            { x0: 0.16, y0: 0.335, cx: 0.50, cy: 0.31,  x1: 0.87, y1: 0.35, w: 1.45 },
+            { x0: 0.12, y0: 0.352, cx: 0.48, cy: 0.345, x1: 0.89, y1: 0.43, w: 1.50 },
+            { x0: 0.17, y0: 0.358, cx: 0.52, cy: 0.39,  x1: 0.86, y1: 0.51, w: 1.35 },
+            { x0: 0.14, y0: 0.376, cx: 0.46, cy: 0.43,  x1: 0.77, y1: 0.56, w: 1.25 },
+            { x0: 0.18, y0: 0.382, cx: 0.44, cy: 0.48,  x1: 0.69, y1: 0.62, w: 1.15 },
+            { x0: 0.10, y0: 0.365, cx: 0.36, cy: 0.42,  x1: 0.60, y1: 0.53, w: 0.95 },
+            // Iconic short expressive brow whiskers above eyes!
+            { x0: 0.20, y0: -0.20, cx: 0.28, cy: -0.29, x1: 0.39, y1: -0.34, w: 1.10 },
+            { x0: 0.24, y0: -0.19, cx: 0.34, cy: -0.26, x1: 0.45, y1: -0.28, w: 1.00 },
+            { x0: 0.18, y0: -0.21, cx: 0.23, cy: -0.32, x1: 0.30, y1: -0.39, w: 0.90 }
+          ];
+          for (const w of whiskers) {
+            const pts = [];
+            for (let i = 0; i <= 20; i++) {
+              const p = quadPoint([w.x0 * side, w.y0], [w.cx * side, w.cy], [w.x1 * side, w.y1], i / 20);
+              pts.push(p);
+            }
+            q3.push({ type: 'whisker', pts, w: w.w, color: theme.whisker });
+          }
+        }
+
+        // --- PHASE 4: Outer Dragon-Curl / Flame-Fractal Aura Filaments ---
+        const q4 = phaseQueues[4];
+        for (const side of [-1, 1]) {
+          const anchors = [
+            { x: 0.54, y: -0.62, a: -0.58, l: 0.18, c: 0.24 },
+            { x: 0.62, y: -0.44, a: -0.24, l: 0.20, c: -0.22 },
+            { x: 0.72, y: -0.05, a: -0.06, l: 0.24, c: 0.20 },
+            { x: 0.78, y: 0.16,  a: 0.12,  l: 0.25, c: -0.19 },
+            { x: 0.70, y: 0.36,  a: 0.38,  l: 0.22, c: 0.22 },
+            { x: 0.56, y: 0.54,  a: 0.66,  l: 0.20, c: -0.24 },
+            { x: 0.42, y: 0.72,  a: 1.05,  l: 0.18, c: 0.20 },
+            { x: 0.12, y: -0.68, a: -1.32, l: 0.16, c: 0.26 }
+          ];
+          for (const an of anchors) {
+            const segs = [];
+            buildAuraTendril(
+              an.x * side, an.y,
+              side === 1 ? an.a : Math.PI - an.a,
+              an.l,
+              1.15,
+              3,
+              an.c * side,
+              rand,
+              mixRgb(theme.aura, theme.furBright, rand() * 0.45),
+              segs
+            );
+            q4.push({ type: 'aura', segs });
+          }
+        }
+      }
+
+      // ============================================================
+      // 6. Canvas Setup & Coordinate Mapping
+      // ============================================================
+      const stage = document.getElementById('stage');
+      const ctx = stage.getContext('2d');
+
+      // Offscreen master canvas holds accumulated fractal artwork for buttery 60fps
+      const artCanvas = document.createElement('canvas');
+      const artCtx = artCanvas.getContext('2d');
+
+      let W = 0, H = 0, dpr = 1;
+      let cx = 0, cy = 0, scale = 1;
+
+      const toX = (nx) => cx + nx * scale;
+      const toY = (ny) => cy + ny * scale;
+
+      function resizeCanvas(preserveProgress = true) {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+
+        stage.width = Math.round(W * dpr);
+        stage.height = Math.round(H * dpr);
+        artCanvas.width = stage.width;
+        artCanvas.height = stage.height;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        artCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const minSide = Math.min(W, H * 1.06);
+        scale = minSide * 0.46;
+        cx = W * 0.5;
+        cy = H * 0.485;
+
+        artCtx.clearRect(0, 0, W, H);
+        drawnCounts = [0, 0, 0, 0, 0];
+        if (preserveProgress) {
+          catchUpDraw(progress);
+        }
+      }
+
+      // Ambient drifting golden embers
+      const embers = Array.from({ length: 56 }, (_, i) => {
+        const r = mulberry32(9900 + i);
+        return {
+          x: r(),
+          y: r(),
+          r: 0.7 + r() * 2.1,
+          vy: 0.008 + r() * 0.020,
+          vx: (r() - 0.5) * 0.009,
+          phase: r() * Math.PI * 2,
+          alpha: 0.16 + r() * 0.48
+        };
+      });
+
+      // Active glowing drawing tip sparks
+      const sparks = [];
+
+      function pushSpark(nx, ny, color = theme.accentStrong) {
+        if (sparks.length > 70) sparks.shift();
+        sparks.push({ x: toX(nx), y: toY(ny), life: 1, color, r: 1.8 + Math.random() * 2.6 });
+      }
+
+      // ============================================================
+      // 7. Primitive Renderers onto Master Art Canvas
+      // ============================================================
+
+      function clipEyePath(targetCtx, e) {
+        const x = toX(e.x), y = toY(e.y);
+        const rx = e.rx * scale, ry = e.ry * scale;
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.rotate(e.tilt);
+        targetCtx.beginPath();
+        // Almond feline contour
+        targetCtx.moveTo(-rx, 0);
+        targetCtx.bezierCurveTo(-rx * 0.55, -ry * 1.15, rx * 0.55, -ry * 1.15, rx, 0.08 * ry);
+        targetCtx.bezierCurveTo(rx * 0.52, ry * 1.05, -rx * 0.52, ry * 1.05, -rx, 0);
+        targetCtx.closePath();
+        targetCtx.restore();
+      }
+
+      function drawItem(item, emitSpark = false) {
+        const g = artCtx;
+        g.save();
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+
+        switch (item.type) {
+          case 'poly': {
+            if (item.blend) g.globalCompositeOperation = item.blend;
+            g.strokeStyle = rgb(item.color, item.alpha);
+            g.lineWidth = item.w * (scale / 320);
+            g.beginPath();
+            const pts = item.pts;
+            g.moveTo(toX(pts[0].x), toY(pts[0].y));
+            for (let i = 1; i < pts.length; i++) g.lineTo(toX(pts[i].x), toY(pts[i].y));
+            g.stroke();
+            if (emitSpark) {
+              const last = pts[pts.length - 1];
+              pushSpark(last.x, last.y, rgb(item.color, 1));
+            }
+            break;
+          }
+
+          case 'glow': {
+            const gx = toX(item.x), gy = toY(item.y), gr = item.r * scale;
+            const grad = g.createRadialGradient(gx, gy, 0, gx, gy, gr);
+            grad.addColorStop(0, rgb(item.color, item.alpha));
+            grad.addColorStop(0.6, rgb(item.color, item.alpha * 0.35));
+            grad.addColorStop(1, rgb(item.color, 0));
+            g.fillStyle = grad;
+            g.beginPath();
+            g.arc(gx, gy, gr, 0, Math.PI * 2);
+            g.fill();
+            break;
+          }
+
+          case 'stripe': {
+            const pts = item.pts;
+            // Tapered brush ribbon along fractal spine
+            for (let i = 0; i < pts.length - 1; i++) {
+              const t = i / (pts.length - 1);
+              const taper = Math.pow(Math.sin(t * Math.PI), 0.55);
+              g.strokeStyle = rgb(item.color, item.alpha * (0.65 + 0.35 * taper));
+              g.lineWidth = Math.max(1, item.w * scale * taper * 0.92);
+              g.beginPath();
+              g.moveTo(toX(pts[i].x), toY(pts[i].y));
+              g.lineTo(toX(pts[i + 1].x), toY(pts[i + 1].y));
+              g.stroke();
+            }
+            if (emitSpark) {
+              const mid = pts[(pts.length * 0.5) | 0];
+              pushSpark(mid.x, mid.y, rgb(theme.stripeEdge, 1));
+            }
+            break;
+          }
+
+          case 'tuft': {
+            g.globalCompositeOperation = item.blend || 'source-over';
+            const sizeScale = Math.max(0.7, scale / 320);
+            for (const s of item.segs) {
+              g.strokeStyle = rgb(s.color, s.alpha);
+              g.lineWidth = Math.max(0.45, s.w * sizeScale);
+              g.beginPath();
+              g.moveTo(toX(s.x0), toY(s.y0));
+              g.quadraticCurveTo(toX(s.cx), toY(s.cy), toX(s.x1), toY(s.y1));
+              g.stroke();
+            }
+            if (emitSpark && item.blend === 'lighter' && Math.random() < 0.32) {
+              pushSpark(item.tipX, item.tipY, rgb(item.segs[0].color, 1));
+            }
+            break;
+          }
+
+          case 'nose': {
+            const nx = toX(0), ny = toY(0.24);
+            const nw = 0.125 * scale, nh = 0.088 * scale;
+
+            // Nose leather inverted rounded triangle
+            g.beginPath();
+            g.moveTo(nx - nw, ny - nh * 0.48);
+            g.bezierCurveTo(nx - nw * 0.5, ny - nh * 0.85, nx + nw * 0.5, ny - nh * 0.85, nx + nw, ny - nh * 0.48);
+            g.bezierCurveTo(nx + nw * 0.92, ny + nh * 0.15, nx + nw * 0.36, ny + nh * 0.72, nx, ny + nh * 0.88);
+            g.bezierCurveTo(nx - nw * 0.36, ny + nh * 0.72, nx - nw * 0.92, ny + nh * 0.15, nx - nw, ny - nh * 0.48);
+            g.closePath();
+
+            const grad = g.createRadialGradient(nx, ny - nh * 0.25, nw * 0.05, nx, ny + nh * 0.1, nw * 1.15);
+            grad.addColorStop(0, rgb(item.colorLight, 0.98));
+            grad.addColorStop(0.55, rgb(item.colorBase, 0.96));
+            grad.addColorStop(1, rgb(item.colorDark, 0.98));
+            g.fillStyle = grad;
+            g.fill();
+
+            // Subtle crisp border
+            g.strokeStyle = rgb(item.colorDark, 0.9);
+            g.lineWidth = Math.max(1.2, 2.2 * (scale / 320));
+            g.stroke();
+
+            // Sculpted comma nostrils
+            for (const side of [-1, 1]) {
+              g.fillStyle = rgb(item.colorDark, 0.98);
+              g.beginPath();
+              g.ellipse(
+                nx + side * nw * 0.48,
+                ny + nh * 0.20,
+                nw * 0.22,
+                nh * 0.15,
+                side * 0.42,
+                0,
+                Math.PI * 2
+              );
+              g.fill();
+            }
+
+            // Wet subtle matte specular ridge + fine fractal nose-leather pebble texture
+            const pRand = mulberry32(7711);
+            g.save();
+            g.beginPath();
+            g.moveTo(nx - nw, ny - nh * 0.48);
+            g.bezierCurveTo(nx - nw * 0.5, ny - nh * 0.85, nx + nw * 0.5, ny - nh * 0.85, nx + nw, ny - nh * 0.48);
+            g.bezierCurveTo(nx + nw * 0.92, ny + nh * 0.15, nx + nw * 0.36, ny + nh * 0.72, nx, ny + nh * 0.88);
+            g.bezierCurveTo(nx - nw * 0.36, ny + nh * 0.72, nx - nw * 0.92, ny + nh * 0.15, nx - nw, ny - nh * 0.48);
+            g.closePath();
+            g.clip();
+
+            for (let i = 0; i < 220; i++) {
+              const px = nx + (pRand() * 2 - 1) * nw * 0.95;
+              const py = ny + (pRand() * 2 - 1) * nh * 0.85;
+              const pr = (0.004 + pRand() * 0.008) * scale;
+              g.fillStyle = pRand() < 0.52 ? rgb(item.colorDark, 0.18 + pRand() * 0.18) : rgb(item.colorLight, 0.10 + pRand() * 0.12);
+              g.beginPath();
+              g.arc(px, py, pr, 0, Math.PI * 2);
+              g.fill();
+            }
+
+            // Soft central vertical nose cleft shadow
+            g.strokeStyle = rgb(item.colorDark, 0.55);
+            g.lineWidth = Math.max(1, 2.2 * (scale / 320));
+            g.beginPath();
+            g.moveTo(nx, ny + nh * 0.18);
+            g.lineTo(nx, ny + nh * 0.88);
+            g.stroke();
+
+            g.globalCompositeOperation = 'lighter';
+            const gloss = g.createRadialGradient(nx, ny - nh * 0.36, 0, nx, ny - nh * 0.36, nw * 0.52);
+            gloss.addColorStop(0, 'rgba(255,244,230,0.34)');
+            gloss.addColorStop(0.5, rgb(item.colorLight, 0.18));
+            gloss.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = gloss;
+            g.beginPath();
+            g.ellipse(nx, ny - nh * 0.34, nw * 0.48, nh * 0.22, 0, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+
+            // Feather short dark nose-bridge fur over the upper rim of the nose
+            for (let i = 0; i < 30; i++) {
+              const t = i / 29;
+              const fx = nx + lerp(-nw * 0.78, nw * 0.78, t);
+              const fy = ny - nh * 0.62 - Math.sin(t * Math.PI) * nh * 0.14;
+              g.strokeStyle = rgb(theme.furDeep, 0.52);
+              g.lineWidth = Math.max(0.6, 1.05 * (scale / 320));
+              g.beginPath();
+              g.moveTo(fx, fy - nh * 0.16);
+              g.lineTo(fx + (t - 0.5) * nw * 0.12, fy + nh * 0.12);
+              g.stroke();
+            }
+
+            if (emitSpark) pushSpark(0, 0.24, rgb(theme.cream, 1));
+            break;
+          }
+
+          case 'eyeBase': {
+            const e = item.eye;
+            const ex = toX(e.x), ey = toY(e.y);
+            const rIris = 0.062 * scale;
+
+            // Thick dark kohl eyeliner & inner tear duct wing
+            clipEyePath(g, e);
+            g.fillStyle = '#060507';
+            g.fill();
+            g.strokeStyle = rgb(theme.stripeCore, 0.98);
+            g.lineWidth = Math.max(2, 5.2 * (scale / 320));
+            g.stroke();
+
+            // Base fiery radial iris gradient clipped inside almond eye
+            clipEyePath(g, e);
+            g.clip();
+            const ig = g.createRadialGradient(ex, ey, rIris * 0.14, ex, ey, rIris);
+            ig.addColorStop(0, rgb(theme.eyeInner, 0.98));
+            ig.addColorStop(0.38, rgb(theme.eyeMid, 0.98));
+            ig.addColorStop(0.82, rgb(theme.eyeOuter, 0.98));
+            ig.addColorStop(1, '#120804');
+            g.fillStyle = ig;
+            g.beginPath();
+            g.arc(ex, ey, rIris, 0, Math.PI * 2);
+            g.fill();
+
+            if (emitSpark) pushSpark(e.x, e.y, rgb(theme.eyeInner, 1));
+            break;
+          }
+
+          case 'eyeSpoke': {
+            const e = item.eye;
+            clipEyePath(g, e);
+            g.clip();
+            g.globalCompositeOperation = 'lighter';
+            for (const s of item.segs) {
+              g.strokeStyle = rgb(s.color, s.alpha * 0.72);
+              g.lineWidth = Math.max(0.5, s.w * (scale / 320));
+              g.beginPath();
+              g.moveTo(toX(s.x0), toY(s.y0));
+              g.quadraticCurveTo(toX(s.cx), toY(s.cy), toX(s.x1), toY(s.y1));
+              g.stroke();
+            }
+            break;
+          }
+
+          case 'eyeFinish': {
+            const e = item.eye;
+            const ex = toX(e.x), ey = toY(e.y);
+            const rIris = 0.062 * scale;
+            const rPupil = 0.024 * scale;
+
+            clipEyePath(g, e);
+            g.clip();
+
+            // Deeper regal upper eyelid cast shadow for piercing predator gaze
+            const lid = g.createLinearGradient(ex, ey - e.ry * scale, ex, ey + e.ry * scale * 0.45);
+            lid.addColorStop(0, 'rgba(4,2,2,0.92)');
+            lid.addColorStop(0.45, 'rgba(4,2,2,0.48)');
+            lid.addColorStop(1, 'rgba(4,2,2,0)');
+            g.fillStyle = lid;
+            g.fillRect(ex - rIris * 2, ey - rIris * 1.5, rIris * 4, rIris * 2.1);
+
+            // Real tigers have intense round pupils (slightly larger for majestic calm gaze)
+            g.fillStyle = '#040305';
+            g.beginPath();
+            g.arc(ex, ey + rIris * 0.04, rPupil, 0, Math.PI * 2);
+            g.fill();
+
+            // Inner glowing iris halo ring around pupil
+            g.globalCompositeOperation = 'lighter';
+            g.strokeStyle = rgb(theme.eyeInner, 0.65);
+            g.lineWidth = Math.max(0.8, 1.3 * (scale / 320));
+            g.beginPath();
+            g.arc(ex, ey + rIris * 0.04, rPupil * 1.16, 0, Math.PI * 2);
+            g.stroke();
+
+            // Crisp asymmetric upper-inner catchlight (brings intense life to the gaze!)
+            g.fillStyle = 'rgba(255, 255, 255, 0.94)';
+            g.beginPath();
+            g.arc(ex - rIris * 0.25, ey - rIris * 0.19, rPupil * 0.30, 0, Math.PI * 2);
+            g.fill();
+
+            g.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            g.beginPath();
+            g.arc(ex + rIris * 0.22, ey + rIris * 0.24, rPupil * 0.13, 0, Math.PI * 2);
+            g.fill();
+
+            if (emitSpark) pushSpark(e.x, e.y, '#ffffff');
+            break;
+          }
+
+          case 'dot': {
+            g.fillStyle = rgb(item.color, item.alpha);
+            g.beginPath();
+            g.arc(toX(item.x), toY(item.y), item.r * scale, 0, Math.PI * 2);
+            g.fill();
+            break;
+          }
+
+          case 'whisker': {
+            g.globalCompositeOperation = 'lighter';
+            const pts = item.pts;
+            for (let i = 0; i < pts.length - 1; i++) {
+              const t = i / (pts.length - 1);
+              g.strokeStyle = rgb(item.color, (1 - t * 0.88) * 0.68);
+              g.lineWidth = Math.max(0.45, item.w * (scale / 320) * (1 - t * 0.78));
+              g.beginPath();
+              g.moveTo(toX(pts[i].x), toY(pts[i].y));
+              g.lineTo(toX(pts[i + 1].x), toY(pts[i + 1].y));
+              g.stroke();
+            }
+            if (emitSpark) {
+              const p = pts[(pts.length * 0.6) | 0];
+              pushSpark(p.x, p.y, rgb(item.color, 1));
+            }
+            break;
+          }
+
+          case 'aura': {
+            g.globalCompositeOperation = 'lighter';
+            const sz = Math.max(0.6, scale / 320);
+            for (const s of item.segs) {
+              g.strokeStyle = rgb(s.color, s.alpha);
+              g.lineWidth = Math.max(0.5, s.w * sz);
+              g.beginPath();
+              g.moveTo(toX(s.x0), toY(s.y0));
+              g.quadraticCurveTo(toX(s.cx), toY(s.cy), toX(s.x1), toY(s.y1));
+              g.stroke();
+            }
+            if (emitSpark && item.segs.length) {
+              const last = item.segs[item.segs.length - 1];
+              pushSpark(last.x1, last.y1, rgb(theme.aura, 1));
+            }
+            break;
+          }
+        }
+
+        g.restore();
+      }
+
+      // ============================================================
+      // 8. Animation Controller (Slow Meditative Reveal + Breathing Idle)
+      // ============================================================
+      const BASE_DURATION_SEC = 30.0; // Slow, luxurious ~30 second fractal drawing
+      let progress = 0;               // 0 .. 1
+      let drawnCounts = [0, 0, 0, 0, 0];
+      let playing = true;
+      let speed = 1.0;
+      let lastTime = performance.now();
+      let idleClock = 0;
+
+      const phaseLabel = document.getElementById('phaseLabel');
+      const pctLabel = document.getElementById('pctLabel');
+      const progressBar = document.getElementById('progressBar');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const replayBtn = document.getElementById('replayBtn');
+      const finishBtn = document.getElementById('finishBtn');
+      const speedSlider = document.getElementById('speedSlider');
+      const speedLabel = document.getElementById('speedLabel');
+      const saveBtn = document.getElementById('saveBtn');
+      const titleText = document.getElementById('titleText');
+      const phaseDot = document.getElementById('phaseDot');
+
+      function applyThemeCSS() {
+        document.documentElement.style.setProperty('--accent', theme.accent);
+        document.documentElement.style.setProperty('--accent-strong', theme.accentStrong);
+        titleText.textContent = theme.name;
+      }
+
+      function catchUpDraw(targetProgress, emitSparks = false) {
+        for (let p = 0; p < 5; p++) {
+          const info = PHASE_INFO[p];
+          const local = clamp((targetProgress - info.start) / (info.end - info.start), 0, 1);
+          const queue = phaseQueues[p];
+          const targetIdx = Math.floor(local * queue.length);
+          let cur = drawnCounts[p];
+          while (cur < targetIdx) {
+            drawItem(queue[cur], emitSparks && (targetIdx - cur <= 8));
+            cur++;
+          }
+          drawnCounts[p] = cur;
+        }
+      }
+
+      function resetAnimation() {
+        progress = 0;
+        drawnCounts = [0, 0, 0, 0, 0];
+        sparks.length = 0;
+        artCtx.clearRect(0, 0, W, H);
+        playing = true;
+        playPauseBtn.textContent = '일시정지';
+        updateHUD();
+      }
+
+      function updateHUD() {
+        const pct = Math.round(progress * 100);
+        pctLabel.textContent = `${pct}%`;
+        progressBar.style.width = `${progress * 100}%`;
+
+        let label = '완성 · 살아 숨쉬는 프랙탈 호랑이';
+        if (progress < 1) {
+          for (const info of PHASE_INFO) {
+            if (progress <= info.end + 1e-6) {
+              label = info.label;
+              break;
+            }
+          }
+        }
+        phaseLabel.textContent = label;
+        phaseDot.style.animationPlayState = playing ? 'running' : 'paused';
+      }
+
+      // Render composite frame: backdrop + living breathing glow + master art + live sparks + embers
+      function renderFrame(dt) {
+        idleClock += dt;
+
+        // 1. Deep nocturnal radial backdrop
+        const bg = ctx.createRadialGradient(cx, cy - scale * 0.06, scale * 0.05, cx, cy, Math.max(W, H) * 0.78);
+        bg.addColorStop(0, theme.bgCenter);
+        bg.addColorStop(0.55, theme.bgMid);
+        bg.addColorStop(1, theme.bgEdge);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Subtle breathing aura behind the tiger
+        const breath = 0.5 + 0.5 * Math.sin(idleClock * 1.15);
+        const auraAlpha = (0.08 + 0.07 * breath) * smoothstep(0.05, 0.9, progress);
+        const auraGrad = ctx.createRadialGradient(cx, cy - scale * 0.05, scale * 0.1, cx, cy, scale * 1.18);
+        auraGrad.addColorStop(0, rgb(theme.aura, auraAlpha));
+        auraGrad.addColorStop(0.52, rgb(theme.furDeep, auraAlpha * 0.48));
+        auraGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = auraGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 3. Accumulated master fractal tiger canvas
+        const subtleScale = progress >= 1 ? 1 + Math.sin(idleClock * 0.9) * 0.004 : 1;
+        if (subtleScale !== 1) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(subtleScale, subtleScale);
+          ctx.translate(-cx, -cy);
+          ctx.drawImage(artCanvas, 0, 0, W, H);
+          ctx.restore();
+        } else {
+          ctx.drawImage(artCanvas, 0, 0, W, H);
+        }
+
+        // 4. Living eye gleam pulse once eyes are drawn
+        if (progress > 0.78) {
+          const eyeFade = smoothstep(0.78, 0.95, progress);
+          const gleam = (0.14 + 0.14 * Math.sin(idleClock * 1.9)) * eyeFade;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (const e of [EYE_L, EYE_R]) {
+            const ex = toX(e.x), ey = toY(e.y), er = 0.13 * scale;
+            const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, er);
+            eg.addColorStop(0, rgb(theme.eyeMid, gleam));
+            eg.addColorStop(0.45, rgb(theme.eyeOuter, gleam * 0.35));
+            eg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = eg;
+            ctx.beginPath();
+            ctx.arc(ex, ey, er, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 5. Active glowing fractal cursor sparks during drawing
+        if (sparks.length) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const sp = sparks[i];
+            sp.life -= dt * 2.1;
+            if (sp.life <= 0) {
+              sparks.splice(i, 1);
+              continue;
+            }
+            const r = sp.r * (0.6 + sp.life * 0.8);
+            const g = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, r * 3.2);
+            g.addColorStop(0, `rgba(255,250,235,${(sp.life * 0.85).toFixed(3)})`);
+            g.addColorStop(0.35, sp.color.replace(/,[^,)]+\)$/, `,${(sp.life * 0.48).toFixed(3)})`));
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, r * 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 6. Floating embers drifting lazily into the dark
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const em of embers) {
+          em.y -= em.vy * dt;
+          em.x += (em.vx + Math.sin(idleClock * 0.7 + em.phase) * 0.004) * dt;
+          if (em.y < -0.04) { em.y = 1.04; em.x = Math.random(); }
+          if (em.x < -0.04) em.x = 1.04;
+          if (em.x > 1.04) em.x = -0.04;
+
+          const ex = em.x * W;
+          const ey = em.y * H;
+          const twinkle = 0.55 + 0.45 * Math.sin(idleClock * 2.2 + em.phase);
+          const a = em.alpha * twinkle * (0.45 + 0.55 * progress);
+          const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, em.r * 3.2);
+          eg.addColorStop(0, rgb(theme.accentStrong, a));
+          eg.addColorStop(0.45, rgb(theme.aura, a * 0.35));
+          eg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = eg;
+          ctx.beginPath();
+          ctx.arc(ex, ey, em.r * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (playing && progress < 1) {
+          progress = Math.min(1, progress + (dt * speed) / BASE_DURATION_SEC);
+          catchUpDraw(progress, true);
+          if (progress >= 1) {
+            playPauseBtn.textContent = '다시보기';
+          }
+          updateHUD();
+        }
+
+        renderFrame(dt);
+        requestAnimationFrame(tick);
+      }
+
+      // ============================================================
+      // 9. Controls & Keyboard Shortcuts
+      // ============================================================
+      playPauseBtn.addEventListener('click', () => {
+        if (progress >= 1) {
+          resetAnimation();
+          return;
+        }
+        playing = !playing;
+        playPauseBtn.textContent = playing ? '일시정지' : '재생';
+        updateHUD();
+      });
+
+      replayBtn.addEventListener('click', resetAnimation);
+
+      finishBtn.addEventListener('click', () => {
+        progress = 1;
+        catchUpDraw(1, false);
+        sparks.length = 0;
+        playing = true;
+        playPauseBtn.textContent = '다시보기';
+        updateHUD();
+      });
+
+      speedSlider.addEventListener('input', () => {
+        speed = parseFloat(speedSlider.value);
+        speedLabel.textContent = `${speed.toFixed(1)}×`;
+      });
+
+      document.querySelectorAll('.theme-dot').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.theme;
+          if (!THEMES[key] || key === currentThemeKey) return;
+          document.querySelectorAll('.theme-dot').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentThemeKey = key;
+          theme = THEMES[key];
+          applyThemeCSS();
+          buildAllQueues();
+          artCtx.clearRect(0, 0, W, H);
+          drawnCounts = [0, 0, 0, 0, 0];
+          catchUpDraw(progress, false);
+          updateHUD();
+        });
+      });
+
+      saveBtn.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `fractal-tiger-${currentThemeKey}.png`;
+        link.href = stage.toDataURL('image/png');
+        link.click();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          playPauseBtn.click();
+        } else if (e.key === 'r' || e.key === 'R') {
+          resetAnimation();
+        }
+      });
+
+      window.addEventListener('resize', () => resizeCanvas(true));
+
+      // Initialize!
+      applyThemeCSS();
+      buildAllQueues();
+      resizeCanvas(false);
+      updateHUD();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
