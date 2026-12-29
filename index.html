@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Static Site Lab</title>
+<style>
+:root { color-scheme: light; --bg:#f4f7fb; --panel:#fff; --ink:#14253b; --muted:#52647a; --border:#dce4ed; --accent:#2857d6; --soft:#e8efff; }
+[data-theme="dark"] { color-scheme:dark; --bg:#101927; --panel:#182539; --ink:#edf3ff; --muted:#a9b8cb; --border:#34445a; --accent:#9bb7ff; --soft:#253a62; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.65 system-ui,sans-serif; }
+main,header,footer { max-width:960px; margin:auto; padding:22px 24px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid var(--border); }
+.brand { font-weight:800; letter-spacing:-.03em; }
+button { font:inherit; cursor:pointer; padding:8px 16px; border:1px solid var(--border); border-radius:8px; background:var(--panel); color:var(--ink); }
+button:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.hero { padding:42px 0 24px; }
+h1 { font-size:clamp(2.2rem,6vw,4rem); line-height:1.12; letter-spacing:-.06em; margin:10px 0 18px; }
+h2 { font-size:1.25rem; margin:0 0 12px; }
+p { color:var(--muted); margin:0 0 14px; }
+.tag { display:inline-block; border-radius:50px; color:var(--accent); background:var(--soft); padding:4px 12px; font-weight:700; font-size:.85rem; }
+.cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:14px 0 26px; }
+.card,.demo { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:22px; }
+.card strong { color:var(--accent); }
+.demo button { background:var(--accent); color:var(--bg); font-weight:700; border:none; }
+footer { color:var(--muted); font-size:.85rem; }
+@media(max-width:650px) { .cards{grid-template-columns:1fr} .hero{padding-top:24px} }
+</style>
+</head>
+<body>
+<header><span class="brand">STATIC / LAB</span><button type="button" id="theme" aria-pressed="false">다크 모드</button></header>
+<main>
+<section class="hero">
+<span class="tag">Version 1.0.0</span>
+<h1>나의 첫 웹사이트.</h1>
+<p>HTML, CSS, JavaScript로 제작한 정적 웹사이트 배포 실습입니다.</p>
+<p id="location"></p>
+</section>
+<section class="cards" aria-label="웹사이트 구성">
+<div class="card"><strong>HTML</strong><h2>구조</h2><p>페이지의 제목, 문장 및 요소를 구성합니다.</p></div>
+<div class="card"><strong>CSS</strong><h2>디자인</h2><p>레이아웃, 색상 및 반응형 화면을 정의합니다.</p></div>
+<div class="card"><strong>JavaScript</strong><h2>동작</h2><p>서버 없이도 브라우저에서 동작할 수 있습니다.</p></div>
+</section>
+<section class="demo">
+<h2>JavaScript 동작 확인</h2>
+<p id="count" aria-live="polite">버튼 클릭 횟수: 0</p>
+<button id="test" type="button">클릭 테스트</button>
+</section>
+</main>
+<footer>Static Site Lab · 개인 정보나 서버 저장 기능이 없는 실습 페이지</footer>
+<script>
+let count = 0;
+document.getElementById('test').addEventListener('click', () => {
+  document.getElementById('count').textContent = '버튼 클릭 횟수: ' + (++count);
+});
+const toggle = document.getElementById('theme');
+toggle.addEventListener('click', () => {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  toggle.textContent = dark ? '라이트 모드' : '다크 모드';
+  toggle.setAttribute('aria-pressed', String(dark));
+});
+document.getElementById('location').textContent = location.protocol === 'file:' ? '현재 환경: 로컬 파일' : '현재 환경: ' + location.origin;
+</script>
+</body>
+</html>
